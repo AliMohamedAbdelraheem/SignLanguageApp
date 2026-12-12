@@ -15,8 +15,13 @@ namespace SignLanguageApp
             // إعداد HttpClient للاتصال بـ SignBridge API
             builder.Services.AddHttpClient("SignBridgeClient", client =>
             {
-                client.BaseAddress = new Uri("https://coordinator-sealed-ashley-academy.trycloudflare.com/docs?utm_source=chatgpt.com");
-                client.DefaultRequestHeaders.Add("X-API-Key", "2a861bbb89e54d05ae837900542be88c");
+                var baseUrl = Environment.GetEnvironmentVariable("SIGNBRIDGE_BASE_URL")
+                              ?? "https://coordinator-sealed-ashley-academy.trycloudflare.com";
+                var apiKey = Environment.GetEnvironmentVariable("SIGNBRIDGE_API_KEY")
+                             ?? "2a861bbb89e54d05ae837900542be88c";
+
+                client.BaseAddress = new Uri(baseUrl);
+                client.DefaultRequestHeaders.Add("X-API-Key", apiKey);
             });
 
             var app = builder.Build();
