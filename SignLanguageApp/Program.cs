@@ -16,9 +16,9 @@ namespace SignLanguageApp
             builder.Services.AddHttpClient("SignBridgeClient", client =>
             {
                 var baseUrl = Environment.GetEnvironmentVariable("SIGNBRIDGE_BASE_URL")
-                              ?? "https://coordinator-sealed-ashley-academy.trycloudflare.com";
+                              ?? "https://transport-louisville-gradually-mods.trycloudflare.com/docs?utm_source=chatgpt.com";
                 var apiKey = Environment.GetEnvironmentVariable("SIGNBRIDGE_API_KEY")
-                             ?? "2a861bbb89e54d05ae837900542be88c";
+                             ?? "ac360b08d80f4b9caa3d26bb8d52303c";
 
                 client.BaseAddress = new Uri(baseUrl);
                 client.DefaultRequestHeaders.Add("X-API-Key", apiKey);
