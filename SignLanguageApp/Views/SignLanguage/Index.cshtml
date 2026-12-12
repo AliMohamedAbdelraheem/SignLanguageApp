@@ -1,0 +1,842 @@
+﻿@{
+    ViewData["Title"] = "SignBridge";
+}
+
+<style>
+    :root {
+        --bg-main: #070a12;
+        --glass: rgba(255, 255, 255, 0.04);
+        --glass-strong: rgba(255, 255, 255, 0.07);
+        --glass-border: rgba(255, 255, 255, 0.09);
+        --text-primary: #f4f6fb;
+        --text-muted: #8f9ab0;
+        --accent: #7c6cf6;
+        --accent-2: #a78bfa;
+        --accent-blue: #4f8ef7;
+        --accent-green: #34d399;
+        --accent-red: #f87171;
+        --grad-accent: linear-gradient(135deg, #7c6cf6 0%, #a855f7 100%);
+        --radius-lg: 24px;
+        --radius-md: 16px;
+        --radius-sm: 12px;
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--text-primary);
+        font-family: 'Inter', 'Segoe UI', Tahoma, sans-serif;
+        background-color: var(--bg-main);
+        background-image: radial-gradient(600px 400px at 8% 0%, rgba(124, 108, 246, 0.22), transparent 70%), radial-gradient(500px 400px at 95% 20%, rgba(79, 142, 247, 0.16), transparent 70%), radial-gradient(500px 400px at 50% 100%, rgba(168, 85, 247, 0.12), transparent 70%);
+        background-attachment: fixed;
+    }
+
+    svg.ico {
+        width: 20px;
+        height: 20px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+    }
+
+    /* ===== Top bar ===== */
+    .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 32px;
+        background: rgba(7, 10, 18, 0.55);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-bottom: 1px solid var(--glass-border);
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 1.3rem;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+    }
+
+    .brand-logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: var(--grad-accent);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 6px 20px rgba(124, 108, 246, 0.45);
+    }
+
+        .brand-logo svg {
+            width: 22px;
+            height: 22px;
+            color: #fff;
+        }
+
+    .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .mode-switch {
+        display: flex;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 14px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+    }
+
+    .pill-btn {
+        border: none;
+        padding: 9px 20px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        font-family: inherit;
+        cursor: pointer;
+        background: transparent;
+        color: var(--text-muted);
+        transition: all 0.25s ease;
+        white-space: nowrap;
+    }
+
+        .pill-btn:hover {
+            color: #fff;
+        }
+
+        .pill-btn.active {
+            background: var(--grad-accent);
+            color: #fff;
+            box-shadow: 0 4px 16px rgba(124, 108, 246, 0.4);
+        }
+
+    .icon-btn {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        border: 1px solid var(--glass-border);
+        background: var(--glass);
+        color: var(--text-muted);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: all 0.25s ease;
+    }
+
+        .icon-btn:hover {
+            color: #fff;
+            border-color: var(--accent);
+            background: var(--glass-strong);
+        }
+
+    .user-chip {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 14px 4px 4px;
+        border-radius: 999px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+
+    .user-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--grad-accent);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 0.9rem;
+    }
+
+    /* ===== Layout ===== */
+    .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+        gap: 28px;
+        padding: 32px;
+        max-width: 1400px;
+        margin: 0 auto;
+        align-items: start;
+    }
+
+    /* ===== Camera card ===== */
+    .camera-card {
+        position: relative;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--glass-border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        aspect-ratio: 4 / 3;
+        display: grid;
+        place-items: center;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    }
+
+        .camera-card video,
+        .camera-card canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #05070d;
+            display: block;
+        }
+
+        .camera-card::after {
+            content: "";
+            position: absolute;
+            inset: 18px;
+            border-radius: 16px;
+            border: 1.5px dashed rgba(255, 255, 255, 0.12);
+            pointer-events: none;
+        }
+
+    .camera-placeholder {
+        color: var(--text-muted);
+        text-align: center;
+        font-size: 1.05rem;
+        line-height: 1.7;
+        padding: 20px;
+    }
+
+        .camera-placeholder .big {
+            width: 84px;
+            height: 84px;
+            margin: 0 auto 18px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: var(--glass-strong);
+            border: 1px solid var(--glass-border);
+            color: var(--accent-2);
+        }
+
+            .camera-placeholder .big svg {
+                width: 36px;
+                height: 36px;
+            }
+
+    .camera-fab {
+        position: absolute;
+        bottom: 28px;
+        right: 28px;
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        border: 3px solid rgba(255, 255, 255, 0.25);
+        background: var(--accent-blue);
+        color: #fff;
+        cursor: pointer;
+        box-shadow: 0 8px 26px rgba(79, 142, 247, 0.5);
+        display: grid;
+        place-items: center;
+        transition: all 0.25s ease;
+        z-index: 5;
+    }
+
+        .camera-fab svg {
+            width: 26px;
+            height: 26px;
+        }
+
+        .camera-fab:hover:not(:disabled) {
+            transform: scale(1.08);
+        }
+
+        .camera-fab:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+    /* ===== Side panel ===== */
+    .side-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .card {
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        border-radius: 20px;
+        padding: 22px;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    .card-title {
+        color: var(--text-muted);
+        font-weight: 600;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 1.4px;
+        margin-bottom: 16px;
+    }
+
+    /* ===== Controls ===== */
+    .controls-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .ctrl-btn {
+        border: 1px solid transparent;
+        border-radius: 14px;
+        padding: 14px 12px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        color: #fff;
+        transition: all 0.25s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 56px;
+    }
+
+        .ctrl-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+    .btn-start {
+        background: var(--grad-accent);
+        box-shadow: 0 6px 20px rgba(124, 108, 246, 0.35);
+    }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 26px rgba(124, 108, 246, 0.5);
+        }
+
+    .btn-capture {
+        background: rgba(52, 211, 153, 0.12);
+        color: var(--accent-green);
+        border-color: rgba(52, 211, 153, 0.4);
+    }
+
+        .btn-capture:hover:not(:disabled) {
+            background: rgba(52, 211, 153, 0.22);
+            transform: translateY(-2px);
+        }
+
+    .btn-retake {
+        grid-column: 1 / -1;
+        background: var(--glass-strong);
+        color: var(--text-primary);
+        border-color: var(--glass-border);
+    }
+
+        .btn-retake:hover:not(:disabled) {
+            border-color: var(--accent);
+            background: rgba(124, 108, 246, 0.15);
+        }
+
+    /* ===== History ===== */
+    .history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 230px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+
+    .history-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--glass-strong);
+        border: 1px solid var(--glass-border);
+        border-radius: var(--radius-sm);
+        padding: 12px 16px;
+        font-weight: 600;
+    }
+
+    .history-empty {
+        color: var(--text-muted);
+        text-align: center;
+        font-size: 0.9rem;
+        padding: 16px 10px;
+    }
+
+    .remove-link {
+        background: rgba(248, 113, 113, 0.1);
+        border: 1px solid rgba(248, 113, 113, 0.25);
+        color: var(--accent-red);
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        font-size: 0.8rem;
+        padding: 5px 12px;
+        border-radius: 8px;
+        transition: all 0.2s ease;
+    }
+
+        .remove-link:hover {
+            background: rgba(248, 113, 113, 0.2);
+        }
+
+    /* ===== Result ===== */
+    .result-value {
+        text-align: center;
+        font-size: 2.4rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        min-height: 76px;
+        display: grid;
+        place-items: center;
+        line-height: 1.3;
+    }
+
+        .result-value.muted {
+            color: var(--text-muted);
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+    .conf-badge {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 5px 14px;
+        border-radius: 999px;
+        background: rgba(52, 211, 153, 0.12);
+        border: 1px solid rgba(52, 211, 153, 0.3);
+        color: var(--accent-green);
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    .result-spinner {
+        width: 28px;
+        height: 28px;
+        border: 3px solid rgba(255, 255, 255, 0.1);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin: 0 auto;
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .history-list::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .history-list::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.12);
+        border-radius: 6px;
+    }
+
+    /* ===== Touch & safe-area ===== */
+    button {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+        overflow-x: hidden;
+    }
+
+    /* ===== Tablet ===== */
+    @@media (max-width: 992px) {
+        .layout {
+            grid-template-columns: 1fr;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .topbar {
+            padding: 12px 20px;
+        }
+    }
+
+    /* ===== Phones ===== */
+    @@media (max-width: 700px) {
+        .topbar {
+            position: static;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 12px 16px;
+            padding-top: calc(12px + env(safe-area-inset-top));
+        }
+        /* flatten the right group so the switch can drop to its own row */
+        .topbar-right {
+            display: contents;
+        }
+
+        .brand {
+            order: 1;
+            margin-right: auto;
+            font-size: 1.15rem;
+        }
+
+        .icon-btn {
+            order: 2;
+            width: 40px;
+            height: 40px;
+        }
+
+        .user-chip {
+            order: 3;
+        }
+
+        .mode-switch {
+            order: 4;
+            width: 100%;
+        }
+
+        .pill-btn {
+            flex: 1;
+            padding: 11px 8px;
+            font-size: 0.88rem;
+        }
+
+        .layout {
+            padding: 14px;
+            padding-left: calc(14px + env(safe-area-inset-left));
+            padding-right: calc(14px + env(safe-area-inset-right));
+            padding-bottom: calc(20px + env(safe-area-inset-bottom));
+            gap: 16px;
+        }
+
+        .camera-card {
+            aspect-ratio: 4 / 5;
+            border-radius: 20px;
+        }
+
+            .camera-card::after {
+                inset: 12px;
+                border-radius: 12px;
+            }
+
+        .camera-placeholder {
+            font-size: 0.95rem;
+        }
+
+            .camera-placeholder .big {
+                width: 72px;
+                height: 72px;
+                margin-bottom: 14px;
+            }
+
+        .camera-fab {
+            width: 58px;
+            height: 58px;
+            bottom: 18px;
+            right: 18px;
+        }
+
+            .camera-fab svg {
+                width: 24px;
+                height: 24px;
+            }
+
+        .card {
+            padding: 16px;
+            border-radius: 18px;
+        }
+
+        .card-title {
+            margin-bottom: 12px;
+        }
+
+        .ctrl-btn {
+            min-height: 52px;
+            font-size: 0.92rem;
+            padding: 12px 10px;
+        }
+
+        .result-value {
+            font-size: 1.9rem;
+            min-height: 64px;
+        }
+
+        .history-list {
+            max-height: 260px;
+        }
+
+        .history-item {
+            padding: 11px 14px;
+        }
+
+        .remove-link {
+            padding: 7px 12px;
+        }
+    }
+
+    /* ===== Small phones ===== */
+    @@media (max-width: 420px) {
+        .user-chip {
+            padding: 3px;
+        }
+
+            .user-chip span:last-child {
+                display: none;
+            }
+
+        .controls-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .result-value {
+            font-size: 1.6rem;
+        }
+
+        .conf-badge {
+            font-size: 0.8rem;
+        }
+    }
+</style>
+
+<!-- ============ Header ============ -->
+<header class="topbar">
+    <div class="brand">
+        <span class="brand-logo">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 12h6M14 12h6M10 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 8l-3 4 3 4M17 8l3 4-3 4" /></svg>
+        </span>
+        <span>SignBridge</span>
+    </div>
+    <div class="topbar-right">
+        <div class="mode-switch">
+            <button class="pill-btn active" data-mode="sign-text">Sign &rarr; Text</button>
+            <button class="pill-btn" data-mode="text-sign">Text &rarr; Sign</button>
+        </div>
+        <button class="icon-btn" title="Settings">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+        </button>
+        <div class="user-chip">
+            <span class="user-avatar">U</span>
+            <span>User</span>
+        </div>
+    </div>
+</header>
+
+<!-- ============ Content ============ -->
+<main class="layout">
+
+    <!-- Camera -->
+    <section class="camera-card">
+        <div class="camera-placeholder" id="placeholder">
+            <div class="big">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z" /><rect x="1" y="5" width="15" height="14" rx="2" /></svg>
+            </div>
+            Camera is off<br>Press "Start Camera" to begin
+        </div>
+        <video id="video" autoplay playsinline muted style="display:none;"></video>
+        <canvas id="canvas" width="640" height="480" style="display:none;"></canvas>
+        <button class="camera-fab" id="cameraFab" title="Capture" disabled>
+            <svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+        </button>
+    </section>
+
+    <!-- Side panel -->
+    <aside class="side-panel">
+
+        <div class="card">
+            <div class="card-title">Camera Controls</div>
+            <div class="controls-grid">
+                <button class="ctrl-btn btn-start" id="startCamera">
+                    <svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                    Start Camera
+                </button>
+                <button class="ctrl-btn btn-capture" id="capture" disabled>
+                    <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+                    Capture &amp; Analyze
+                </button>
+                <button class="ctrl-btn btn-retake" id="retake" style="display:none;">
+                    <svg class="ico" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></svg>
+                    Retake
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Result</div>
+            <div id="resultBox">
+                <div class="result-value muted" id="resultValue">Waiting for a sign...</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Detected Signs History</div>
+            <div class="history-list" id="historyList">
+                <div class="history-empty">No signs detected yet</div>
+            </div>
+        </div>
+
+    </aside>
+</main>
+
+@section Scripts {
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const placeholder = document.getElementById('placeholder');
+        const cameraFab = document.getElementById('cameraFab');
+        const startCameraBtn = document.getElementById('startCamera');
+        const captureBtn = document.getElementById('capture');
+        const retakeBtn = document.getElementById('retake');
+        const resultValue = document.getElementById('resultValue');
+        const historyList = document.getElementById('historyList');
+
+        let stream = null;
+        let history = [];
+
+        // ===== Mode switch (visual toggle) =====
+        document.querySelectorAll('.pill-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+
+        // ===== 1. Start camera =====
+        startCameraBtn.addEventListener('click', async () => {
+            try {
+                stream = await window.navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "user", width: 640, height: 480 }
+                });
+                video.srcObject = stream;
+                video.style.display = 'block';
+                canvas.style.display = 'none';
+                placeholder.style.display = 'none';
+                startCameraBtn.disabled = true;
+                captureBtn.disabled = false;
+                cameraFab.disabled = false;
+                setResult('Camera is ready - capture a sign', 'muted');
+            } catch (err) {
+                alert("Unable to access the camera. Check permissions and make sure the site runs on HTTPS or localhost.");
+                console.error(err);
+            }
+        });
+
+        // ===== 2. Capture + analyze =====
+        function doCapture() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            video.style.display = 'none';
+            canvas.style.display = 'block';
+            captureBtn.disabled = true;
+            cameraFab.disabled = true;
+            retakeBtn.style.display = 'flex';
+            setSpinner();
+
+            canvas.toBlob(async (blob) => {
+                const formData = new FormData();
+                formData.append('file', blob, 'capture.jpg');
+                try {
+                    const response = await fetch('/recognize', { method: 'POST', body: formData });
+                    const data = await response.json();
+                    console.log('API Response:', data);
+
+                    if (data.success && data.predictions && data.predictions.length > 0) {
+                        drawBoundingBoxes(data.predictions);
+                        showResult(data.predictions);
+                    } else {
+                        setResult('No sign detected', 'muted');
+                    }
+                } catch (error) {
+                    setResult('Connection error', 'muted');
+                    console.error(error);
+                }
+            }, 'image/jpeg', 0.9);
+        }
+        captureBtn.addEventListener('click', doCapture);
+        cameraFab.addEventListener('click', () => { if (!captureBtn.disabled) doCapture(); });
+
+        // ===== 3. Retake =====
+        retakeBtn.addEventListener('click', () => {
+            canvas.style.display = 'none';
+            video.style.display = 'block';
+            captureBtn.disabled = false;
+            cameraFab.disabled = false;
+            retakeBtn.style.display = 'none';
+            setResult('Camera is ready - capture a sign', 'muted');
+        });
+
+        // ===== 4. Show result + add to history =====
+        function showResult(predictions) {
+            const top = predictions.reduce((m, p) => p.confidence > m.confidence ? p : m);
+            const conf = (top.confidence * 100).toFixed(1);
+            resultValue.className = 'result-value';
+            resultValue.innerHTML = `<div>${top.label}<br><span class="conf-badge">${conf}% confidence</span></div>`;
+            addToHistory(top.label);
+        }
+
+        function addToHistory(label) {
+            history.unshift(label);
+            if (history.length > 8) history.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            if (history.length === 0) {
+                historyList.innerHTML = '<div class="history-empty">No signs detected yet</div>';
+                return;
+            }
+            historyList.innerHTML = history.map((h, i) => `
+                        <div class="history-item">
+                            <span>${h}</span>
+                            <button class="remove-link" onclick="removeHistory(${i})">Remove</button>
+                        </div>`).join('');
+        }
+
+        window.removeHistory = (i) => { history.splice(i, 1); renderHistory(); };
+
+        // ===== 5. Result states =====
+        function setResult(text, cls) { resultValue.className = 'result-value ' + (cls || ''); resultValue.textContent = text; }
+        function setSpinner() { resultValue.className = 'result-value'; resultValue.innerHTML = '<div class="result-spinner"></div>'; }
+
+        // ===== 6. Draw bounding boxes =====
+        function drawBoundingBoxes(predictions) {
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#34d399';
+            ctx.font = '24px Arial';
+            predictions.forEach(pred => {
+                if (!pred.bounding_box) return;
+                const b = pred.bounding_box;
+                if (b.x === undefined || b.y === undefined || b.width === undefined || b.height === undefined) return;
+                ctx.strokeRect(b.x, b.y, b.width, b.height);
+                const text = `${pred.label} (${(pred.confidence * 100).toFixed(1)}%)`;
+                const tw = ctx.measureText(text).width;
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+                ctx.fillRect(b.x, b.y - 32, tw + 12, 32);
+                ctx.fillStyle = '#06281c';
+                ctx.fillText(text, b.x + 6, b.y - 9);
+            });
+        }
+    </script>
+}
