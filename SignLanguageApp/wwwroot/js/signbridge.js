@@ -1,361 +1,198 @@
-﻿
-// ==========================================
-// SignBridge - Camera & Recognition Logic
-// ==========================================
+import { bestPrediction, Transcript } from './signbridge-state.js';
 
-// ===== 1. DOM Elements =====
+const byId = id => document.getElementById(id);
+const video = byId('video');
+const placeholder = byId('placeholder');
+const start = byId('startCamera');
+const stop = byId('stopCamera');
+const status = byId('liveStatus');
+const currentSign = byId('currentSign');
+const confidence = byId('confidence');
+const currentWord = byId('currentWord');
+const fullText = byId('fullText');
+const undo = byId('undoLetter');
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const transcript = new Transcript();
 
-const video = document.getElementById('video');
-const canvas = document.getElementById('canvas');
-const ctx = canvas?.getContext('2d');
+const FRAME_INTERVAL_MS = 1500;
+const REQUEST_TIMEOUT_MS = 45000;
+const RETRY_MAX_MS = 12000;
+let active = null;
+let mode = 'sign-text';
 
-const placeholder = document.getElementById('placeholder');
-const cameraFab = document.getElementById('cameraFab');
+function updateTranscript() {
+    const word = transcript.word;
+    const text = transcript.text;
+    currentWord.textContent = word || (text ? 'Ready for the next word' : 'No letters yet');
+    fullText.textContent = text || 'Your text will appear here';
+    currentWord.classList.toggle('empty', !word);
+    fullText.classList.toggle('empty', !text);
+    undo.disabled = !text;
+    fullText.scrollTop = fullText.scrollHeight;
+}
 
-const startCameraBtn = document.getElementById('startCamera');
-const captureBtn = document.getElementById('capture');
-const retakeBtn = document.getElementById('retake');
+function updatePrediction(top) {
+    currentSign.textContent = top?.label || 'No sign detected';
+    confidence.hidden = !top;
+    confidence.textContent = top ? `${Math.round(top.confidence * 100)}% confidence` : '';
+}
 
-const resultValue = document.getElementById('resultValue');
-const historyList = document.getElementById('historyList');
+function showStatus(message) {
+    if (status.textContent !== message) status.textContent = message;
+}
 
-// ===== 2. Application State =====
+function refreshControls() {
+    start.disabled = !!active || mode !== 'sign-text';
+    stop.disabled = !active;
+}
 
-let stream = null;
-let history = [];
+function stopRecognition(message = 'Recognition stopped. Your text is still here.') {
+    if (active) {
+        const session = active;
+        active = null;
+        clearTimeout(session.timer);
+        session.request?.abort();
+        session.stream?.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+        video.style.display = 'none';
+        placeholder.style.display = '';
+        transcript.newSession();
+    }
+    updatePrediction(null);
+    refreshControls();
+    showStatus(message);
+}
 
-// ===== 3. Mode Switch =====
+function schedule(session, delay) {
+    if (active === session) session.timer = setTimeout(() => analyzeFrame(session), delay);
+}
 
-document.querySelectorAll('.pill-btn').forEach(btn => {
+async function analyzeFrame(session) {
+    if (active !== session) return;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+        if (performance.now() - session.startedAt > 12000 && !session.hasFrame) {
+            stopRecognition('Could not start the video. Try starting the camera again.');
+            return;
+        }
+        transcript.resetEvidence();
+        updatePrediction(null);
+        showStatus('Waiting for the camera…');
+        schedule(session, 250);
+        return;
+    }
 
-    btn.addEventListener('click', () => {
-
-        document.querySelectorAll('.pill-btn')
-            .forEach(b => b.classList.remove('active'));
-
-        btn.classList.add('active');
-
-    });
-
-});
-
-// ===== 4. Start Camera =====
-
-startCameraBtn?.addEventListener('click', async () => {
+    session.hasFrame = true;
+    const capturedAt = performance.now();
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight), 480 / Math.min(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const controller = new AbortController();
+    session.request = controller;
+    let retry = 0;
+    const warmingTimer = setTimeout(() => {
+        if (active === session) showStatus('Still waiting for the server. It may be waking up…');
+    }, 4000);
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
+        showStatus('Analyzing a frame…');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
+        if (active !== session) return;
+        if (!jpeg) throw new Error('No image captured');
+        const body = new FormData();
+        body.append('file', jpeg, 'frame.jpg');
+        const response = await fetch('/recognize', { method: 'POST', body, signal: controller.signal });
+        if (!response.ok) throw new Error(`Recognition returned ${response.status}`);
+        const data = await response.json();
+        if (active !== session) return;
+        if (data?.success !== true || !Array.isArray(data.predictions)) throw new Error('Invalid recognition response');
 
-        stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-                facingMode: "user",
-                width: 640,
-                height: 480
-            }
+        session.failures = 0;
+        const top = bestPrediction(data.predictions);
+        const outcome = transcript.observe(top?.label, capturedAt);
+        updatePrediction(top);
+        if (outcome === 'letter' || outcome === 'space') updateTranscript();
+        showStatus({
+            letter: 'Letter added. Show the next sign.',
+            space: 'Space added. Ready for a new word.',
+            candidate: 'Keep holding the sign to confirm the letter.',
+            held: 'Letter already added. Change the sign or lower your hand.',
+            blank: 'Waiting for a sign…',
+        }[outcome]);
+    } catch {
+        if (active !== session) return;
+        // An unavailable response gives no evidence that the hand was absent.
+        transcript.resetEvidence();
+        updatePrediction(null);
+        session.failures++;
+        retry = Math.min(RETRY_MAX_MS, 1500 * (2 ** Math.min(session.failures, 3)));
+        showStatus(`Recognition unavailable. Trying again in ${retry / 1000} seconds…`);
+    } finally {
+        clearTimeout(warmingTimer);
+        clearTimeout(timeout);
+        session.request = null;
+        schedule(session, Math.max(200, FRAME_INTERVAL_MS - (performance.now() - capturedAt), retry));
+    }
+}
+
+start.addEventListener('click', async () => {
+    if (active || mode !== 'sign-text') return;
+    if (!navigator.mediaDevices?.getUserMedia || !ctx) {
+        showStatus('Camera access needs a supported browser and an HTTPS connection.');
+        return;
+    }
+
+    const session = { failures: 0 };
+    active = session;
+    transcript.newSession();
+    refreshControls();
+    showStatus('Requesting access to your camera…');
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false,
         });
-
+        if (active !== session) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+        }
+        session.stream = stream;
+        stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
+            if (active === session) stopRecognition('Camera disconnected. Start again to reconnect.');
+        }));
         video.srcObject = stream;
-
         video.style.display = 'block';
-        canvas.style.display = 'none';
         placeholder.style.display = 'none';
-
-        startCameraBtn.disabled = true;
-        captureBtn.disabled = false;
-        cameraFab.disabled = false;
-
-        setResult('Camera is ready - capture a sign', 'muted');
-
+        session.startedAt = performance.now();
+        video.play().catch(() => {
+            if (active === session) stopRecognition('Could not play the camera video. Try starting it again.');
+        });
+        schedule(session, 0);
+    } catch (error) {
+        if (active === session) stopRecognition(error?.name === 'NotAllowedError'
+            ? 'Camera permission was denied. Allow camera access, then start again.'
+            : 'Could not open the camera. Check that it is connected and not in use.');
     }
-    catch (error) {
-
-        alert(
-            "Unable to access the camera. Check permissions and make sure the site runs on HTTPS or localhost."
-        );
-
-        console.error(error);
-
-    }
-
 });
 
-// ===== 5. Capture + Analyze =====
-
-async function doCapture() {
-
-    if (!video || !canvas || !ctx) return;
-
-    if (!video.videoWidth || !video.videoHeight) {
-        setResult('Camera is not ready yet', 'muted');
-        return;
-    }
-
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-
-    ctx.drawImage(
-        video,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    );
-
-    video.style.display = 'none';
-    canvas.style.display = 'block';
-
-    captureBtn.disabled = true;
-    cameraFab.disabled = true;
-
-    retakeBtn.style.display = 'flex';
-
-    setSpinner();
-
-    canvas.toBlob(async (blob) => {
-
-        if (!blob) {
-            setResult('Failed to capture image', 'muted');
-            return;
-        }
-
-        const formData = new FormData();
-
-        formData.append('file', blob, 'capture.jpg');
-
-        try {
-
-            const response = await fetch('/recognize', {
-                method: 'POST',
-                body: formData
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP Error: ${response.status}`);
-            }
-
-            const data = await response.json();
-
-            console.log('API Response:', data);
-
-            if (
-                data.success &&
-                data.predictions &&
-                data.predictions.length > 0
-            ) {
-
-                drawBoundingBoxes(data.predictions);
-
-                showResult(data.predictions);
-
-            }
-            else {
-
-                setResult('No sign detected', 'muted');
-
-            }
-
-        }
-        catch (error) {
-
-            setResult('Connection error', 'muted');
-
-            console.error('Recognition Error:', error);
-
-        }
-
-    }, 'image/jpeg', 0.9);
-
-}
-
-// Capture Buttons
-
-captureBtn?.addEventListener('click', doCapture);
-
-cameraFab?.addEventListener('click', () => {
-
-    if (!captureBtn.disabled) {
-        doCapture();
-    }
-
+stop.addEventListener('click', () => stopRecognition());
+undo.addEventListener('click', () => {
+    transcript.undo();
+    updateTranscript();
 });
 
-// ===== 6. Retake =====
-
-retakeBtn?.addEventListener('click', () => {
-
-    canvas.style.display = 'none';
-    video.style.display = 'block';
-
-    captureBtn.disabled = false;
-    cameraFab.disabled = false;
-
-    retakeBtn.style.display = 'none';
-
-    setResult('Camera is ready - capture a sign', 'muted');
-
-});
-
-// ===== 7. Show Recognition Result =====
-
-function showResult(predictions) {
-
-    const top = predictions.reduce((m, p) =>
-        p.confidence > m.confidence ? p : m
-    );
-
-    const conf = (top.confidence * 100).toFixed(1);
-
-    resultValue.className = 'result-value';
-
-    resultValue.innerHTML = `
-        <div>
-            ${top.label}
-            <br>
-            <span class="conf-badge">
-                ${conf}% confidence
-            </span>
-        </div>
-    `;
-
-    addToHistory(top.label);
-
-}
-
-// ===== 8. Recognition History =====
-
-function addToHistory(label) {
-
-    history.unshift(label);
-
-    if (history.length > 8) {
-        history.pop();
-    }
-
-    renderHistory();
-
-}
-
-function renderHistory() {
-
-    if (history.length === 0) {
-
-        historyList.innerHTML =
-            '<div class="history-empty">No signs detected yet</div>';
-
-        return;
-
-    }
-
-    historyList.innerHTML = history.map((h, i) => `
-
-        <div class="history-item">
-
-            <span>${h}</span>
-
-            <button
-                class="remove-link"
-                onclick="removeHistory(${i})">
-                Remove
-            </button>
-
-        </div>
-
-    `).join('');
-
-}
-
-window.removeHistory = (i) => {
-
-    history.splice(i, 1);
-
-    renderHistory();
-
-};
-
-// ===== 9. Result States =====
-
-function setResult(text, cls) {
-
-    resultValue.className = 'result-value ' + (cls || '');
-
-    resultValue.textContent = text;
-
-}
-
-function setSpinner() {
-
-    resultValue.className = 'result-value';
-
-    resultValue.innerHTML =
-        '<div class="result-spinner"></div>';
-
-}
-
-// ===== 10. Draw Bounding Boxes =====
-
-function drawBoundingBoxes(predictions) {
-
-    ctx.lineWidth = 4;
-
-    ctx.strokeStyle = '#34d399';
-
-    ctx.font = '24px Arial';
-
-    predictions.forEach(pred => {
-
-        if (!pred.bounding_box) return;
-
-        const b = pred.bounding_box;
-
-        if (
-            b.x === undefined ||
-            b.y === undefined ||
-            b.width === undefined ||
-            b.height === undefined
-        ) {
-            return;
-        }
-
-        ctx.strokeRect(
-            b.x,
-            b.y,
-            b.width,
-            b.height
-        );
-
-        const text =
-            `${pred.label} (${(pred.confidence * 100).toFixed(1)}%)`;
-
-        const tw = ctx.measureText(text).width;
-
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
-
-        ctx.fillRect(
-            b.x,
-            b.y - 32,
-            tw + 12,
-            32
-        );
-
-        ctx.fillStyle = '#06281c';
-
-        ctx.fillText(
-            text,
-            b.x + 6,
-            b.y - 9
-        );
-
+document.querySelectorAll('.pill-btn').forEach(button => {
+    button.addEventListener('click', () => {
+        if (mode === button.dataset.mode) return;
+        mode = button.dataset.mode;
+        document.querySelectorAll('.pill-btn').forEach(other => other.classList.toggle('active', other === button));
+        stopRecognition(mode === 'sign-text' ? 'Camera off. No frames are being sent.' : 'Text to Sign is not available here yet.');
     });
+});
 
-}
-
-// ===== 11. Cleanup Camera =====
-
-window.addEventListener('beforeunload', () => {
-
-    if (stream) {
-
-        stream.getTracks().forEach(track => track.stop());
-
-    }
-
+window.addEventListener('pagehide', () => { if (active) stopRecognition(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && active) stopRecognition('Recognition stopped while this page was hidden.');
 });

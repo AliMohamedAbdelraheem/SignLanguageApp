@@ -15,14 +15,13 @@ public class SignLanguageController(IHttpClientFactory httpClientFactory, ILogge
     }
 
     [HttpPost("recognize")]
-    public async Task<IActionResult> Recognize(IFormFile file)
+    public async Task<IActionResult> Recognize(IFormFile? file, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
         {
             return BadRequest(new { success = false, message = "لم يتم رفع أي صورة." });
         }
 
-        var client = _httpClientFactory.CreateClient("SignBridgeClient");
         using var form = new MultipartFormDataContent();
         using var stream = file.OpenReadStream();
 
@@ -32,7 +31,8 @@ public class SignLanguageController(IHttpClientFactory httpClientFactory, ILogge
 
         try
         {
-            var response = await client.PostAsync("/api/v1/sign-language/recognize", form);
+            using var client = _httpClientFactory.CreateClient("SignBridgeClient");
+            using var response = await client.PostAsync("/api/v1/sign-language/recognize", form, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -43,12 +43,17 @@ public class SignLanguageController(IHttpClientFactory httpClientFactory, ILogge
                 });
             }
 
-            var result = await response.Content.ReadFromJsonAsync<SignRecognitionResponse>();
+            var result = await response.Content.ReadFromJsonAsync<SignRecognitionResponse>(cancellationToken);
             return Json(result);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new EmptyResult();
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { success = false, message = ex.Message });
+            _logger.LogError(ex, "SignBridge recognition request failed.");
+            return StatusCode(500, new { success = false, message = "Recognition is unavailable." });
         }
     }
 }

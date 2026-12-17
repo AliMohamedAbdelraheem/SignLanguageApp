@@ -15,10 +15,8 @@ namespace SignLanguageApp
             // إعداد HttpClient للاتصال بـ SignBridge API
             builder.Services.AddHttpClient("SignBridgeClient", client =>
             {
-                var baseUrl = Environment.GetEnvironmentVariable("SIGNBRIDGE_BASE_URL")
-                              ?? "https://transport-louisville-gradually-mods.trycloudflare.com/docs?utm_source=chatgpt.com";
-                var apiKey = Environment.GetEnvironmentVariable("SIGNBRIDGE_API_KEY")
-                             ?? "ac360b08d80f4b9caa3d26bb8d52303c";
+                var baseUrl = RequiredSetting("SIGNBRIDGE_BASE_URL");
+                var apiKey = RequiredSetting("SIGNBRIDGE_API_KEY");
 
                 client.BaseAddress = new Uri(baseUrl);
                 client.DefaultRequestHeaders.Add("X-API-Key", apiKey);
@@ -42,6 +40,14 @@ namespace SignLanguageApp
                 pattern: "{controller=SignLanguage}/{action=Index}/{id?}");
 
             app.Run();
+        }
+
+        private static string RequiredSetting(string name)
+        {
+            var value = Environment.GetEnvironmentVariable(name);
+            return !string.IsNullOrWhiteSpace(value)
+                ? value
+                : throw new InvalidOperationException($"Set the {name} environment variable before using recognition.");
         }
     }
 }
