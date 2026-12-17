@@ -15,6 +15,18 @@ const canvas = document.createElement('canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 const transcript = new Transcript();
 
+// Keep comparison and de-duplication on raw model classes, not on these display values.
+const arabicLetters = new Map(Object.entries({
+    aleff: 'أ', bb: 'ب', ta: 'ت', thaa: 'ث', jeem: 'ج', haa: 'ح', khaa: 'خ',
+    dal: 'د', thal: 'ذ', ra: 'ر', zay: 'ز', seen: 'س', sheen: 'ش', saad: 'ص',
+    dhad: 'ض', taa: 'ط', dha: 'ظ', ain: 'ع', ghain: 'غ', fa: 'ف', gaaf: 'ق',
+    kaaf: 'ك', laam: 'ل', meem: 'م', nun: 'ن', ha: 'ه', waw: 'و', ya: 'ي',
+    al: 'ال', la: 'لا',
+    // These two display mappings are unconfirmed for this dataset.
+    toot: 'ة', yaa: 'ى',
+}));
+const displayLetter = label => arabicLetters.get(label) ?? label;
+
 const FRAME_INTERVAL_MS = 1500;
 const REQUEST_TIMEOUT_MS = 45000;
 const RETRY_MAX_MS = 12000;
@@ -22,10 +34,14 @@ let active = null;
 let mode = 'sign-text';
 
 function updateTranscript() {
-    const word = transcript.word;
-    const text = transcript.text;
+    // Assign plain text, one run per output, so the browser joins adjacent Arabic letters.
+    const tokens = transcript.tokens;
+    const word = tokens.slice(tokens.lastIndexOf(' ') + 1).map(displayLetter).join('');
+    const text = tokens.map(displayLetter).join('');
     currentWord.textContent = word || (text ? 'Ready for the next word' : 'No letters yet');
     fullText.textContent = text || 'Your text will appear here';
+    currentWord.lang = /[\u0600-\u06ff]/.test(word) ? 'ar' : 'en';
+    fullText.lang = /[\u0600-\u06ff]/.test(text) ? 'ar' : 'en';
     currentWord.classList.toggle('empty', !word);
     fullText.classList.toggle('empty', !text);
     undo.disabled = !text;
@@ -33,7 +49,10 @@ function updateTranscript() {
 }
 
 function updatePrediction(top) {
-    currentSign.textContent = top?.label || 'No sign detected';
+    currentSign.textContent = top ? displayLetter(top.label) : 'No sign detected';
+    currentSign.lang = top && arabicLetters.has(top.label) ? 'ar' : 'en';
+    if (top) currentSign.title = `Model label: ${top.label}`;
+    else currentSign.removeAttribute('title');
     confidence.hidden = !top;
     confidence.textContent = top ? `${Math.round(top.confidence * 100)}% confidence` : '';
 }
